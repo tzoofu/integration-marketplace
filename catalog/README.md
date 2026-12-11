@@ -174,6 +174,7 @@ never says which repo has which variant.
 | [rtl-text-pixel-spans](other/rtl-text-pixel-spans.md) | Pillow + python-bidi / Android `StaticLayout` | 1 | yes |
 | [unreal-engine-mcp](other/unreal-engine-mcp.md) | Epic Games (Unreal Engine MCP) | 0 | yes |
 | [blender-mcp](other/blender-mcp.md) | Blender Lab (MCP) | 0 | yes |
+| [xcode-claude-plugin](other/xcode-claude-plugin.md) | Apple (Xcode) / Anthropic plugin marketplace | 0 | yes |
 
 ## Shared patterns across repos (reuse candidates)
 
