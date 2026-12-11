@@ -2,7 +2,7 @@
 
 - **category**: other
 - **provider**: internal (custom), Go standard library `crypto/aes` + `crypto/cipher` (GCM)
-- **reusable**: yes — a ~150-line package with no dependencies; works for any app that stores third-party API keys, OAuth/access tokens, webhook secrets or session blobs in its own database.
+- **reusable**: yes — a ~150-line package with no dependencies; works for any app that stores third-party API keys, OAuth/access tokens, webhook secrets or session blobs in its own database. With a server and an Android adopter, the shared contract (AES-256-GCM, random 12-byte nonce, `nonce||ciphertext`, hint-only display, "unreadable = re-enter") is a candidate for one small library per platform.
 - **docs**: https://pkg.go.dev/crypto/cipher#NewGCM · https://csrc.nist.gov/pubs/sp/800/38/d/final
 
 ## Overview
@@ -222,7 +222,38 @@ case err != nil:
 - **What not to use this for**: user passwords and your own API tokens should be *hashed* (Argon2/bcrypt, or SHA-256 for high-entropy random tokens), not encrypted. Encrypt only what the app must send back out to a third party.
 - Seal serialized session blobs (e.g. an MTProto or device session) the same way, base64-encoding binary first, with an AAD like `"provider.session:<account id>"`.
 
+### Android Keystore variant (on-device client secrets)
+On a phone the same idea needs no key file or env var: generate a non-extractable AES-256 key in the Android Keystore once and seal each secret (device tokens, AI provider keys) into private SharedPreferences.
+```kotlin
+object Secrets {
+    private const val ALIAS = "app_secrets"
+    private fun key(): SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply {
+            init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256).build())
+        }.generateKey()
+    }
+    fun put(ctx: Context, name: String, plain: String) {
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) } // Keystore picks the 12-byte IV
+        val blob = c.iv + c.doFinal(plain.toByteArray())
+        prefs(ctx).edit().putString(name, Base64.encodeToString(blob, Base64.NO_WRAP)).apply()
+    }
+    fun get(ctx: Context, name: String): String = runCatching {
+        val blob = Base64.decode(prefs(ctx).getString(name, null) ?: return "", Base64.NO_WRAP)
+        val c = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, blob, 0, 12)) }
+        String(c.doFinal(blob, 12, blob.size - 12))
+    }.getOrDefault("")
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("secrets", Context.MODE_PRIVATE)
+}
+```
+- Exclude the prefs file from backup and device transfer (`allowBackup="false"`, `fullBackupContent="false"`, and `data_extraction_rules.xml` excluding every domain): the Keystore key doesn't travel, so a restored ciphertext is unreadable anyway.
+- Name entries by purpose and owner (`token_<deviceId>`, `ai_key_<provider>`). To get the row binding of the server variant, pass that name as AAD (`c.updateAAD(name.toByteArray())`) on both seal and open.
+- A failed decrypt (key wiped after a lock-screen change or a restore) should read as "not set" and prompt re-entry, not crash.
+
 ### Playbook confidence: high
 
 ## Adoption
-Used in **1** repo in this marketplace.
+Used in **2** repos in this marketplace: a Go server sealing third-party credentials in SQLite with a file/env key and row-bound AAD, and a native Android app sealing device tokens and AI keys with a non-extractable Android Keystore key (no rotation or version prefix; failures read as empty).

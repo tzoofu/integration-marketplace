@@ -19,6 +19,8 @@ never says which repo has which variant.
 | [firebase-auth](auth/firebase-auth.md) | Firebase / Google | 9 | yes |
 | [personal-api-tokens](auth/personal-api-tokens.md) | internal (custom) | 1 | yes |
 | [shareable-invite-links](auth/shareable-invite-links.md) | internal (custom) | 1 | yes |
+| [iot-setup-mode-provisioning](auth/iot-setup-mode-provisioning.md) | internal (custom, ESP-IDF SoftAP) | 1 | yes |
+| [device-shared-token](auth/device-shared-token.md) | internal (custom) | 1 | yes |
 
 ### [database](database/)
 | Integration | Provider | Adopters | Reusable |
@@ -54,6 +56,9 @@ never says which repo has which variant.
 | [gemini-gated-structured-features](ai-llm/gemini-gated-structured-features.md) | Google (Gemini via `@google/genai` / Go `genai`) | 2 | yes |
 | [pyannote-diarization](ai-llm/pyannote-diarization.md) | Hugging Face (pyannote.audio, local) | 1 | partial |
 | [voice-note-transcription](ai-llm/voice-note-transcription.md) | Google Gemini audio / whisper.cpp (local) | 1 | yes |
+| [multi-provider-tool-calling-chat](ai-llm/multi-provider-tool-calling-chat.md) | Anthropic / OpenAI / Google Gemini / OpenAI-compatible local | 1 | yes |
+| [litert-lm-on-device](ai-llm/litert-lm-on-device.md) | Google AI Edge (LiteRT-LM) | 1 | yes |
+| [claude-cli-shell-out](ai-llm/claude-cli-shell-out.md) | Anthropic (Claude Code CLI) | 1 | yes |
 
 ### [email-sms](email-sms/)
 | Integration | Provider | Adopters | Reusable |
@@ -108,6 +113,8 @@ never says which repo has which variant.
 |---|---|---|---|
 | [firebase-admin-sdk](other/firebase-admin-sdk.md) | Firebase | 3 | yes |
 | [firebase-usage-dashboard](other/firebase-usage-dashboard.md) | Google Cloud (Monitoring + Billing Budget REST) | 1 | yes |
+| [integration-health-monitor](other/integration-health-monitor.md) | internal (scheduled checks + dashboard + alerts) | 1 | yes |
+| [client-performance-monitor](other/client-performance-monitor.md) | internal (browser timings + admin panel) | 1 | yes |
 | [recaptcha-enterprise](other/recaptcha-enterprise.md) | Google | 2 | yes |
 | [recaptcha-v3](other/recaptcha-v3.md) | Google | 1 | yes |
 | [mcp-server](other/mcp-server.md) | Anthropic MCP | 6 | yes |
@@ -142,18 +149,31 @@ never says which repo has which variant.
 | [zxing-qrcode](other/zxing-qrcode.md) | ZXing | 2 | yes |
 | [suncalc-sunset-cutoffs](other/suncalc-sunset-cutoffs.md) | suncalc (npm) | 1 | yes |
 | [onboarding-spotlight-tour](other/onboarding-spotlight-tour.md) | internal (custom) | 1 | yes |
-| [whats-new-changelog](other/whats-new-changelog.md) | internal (custom) | 2 | yes |
+| [whats-new-changelog](other/whats-new-changelog.md) | internal (custom) | 3 | yes |
 | [outbound-webhooks-hmac](other/outbound-webhooks-hmac.md) | internal (custom) | 1 | yes |
-| [secrets-at-rest-aes-gcm](other/secrets-at-rest-aes-gcm.md) | internal (Go `crypto/cipher`) | 1 | yes |
+| [secrets-at-rest-aes-gcm](other/secrets-at-rest-aes-gcm.md) | internal (Go `crypto/cipher` / Android Keystore) | 2 | yes |
 | [ssrf-safe-link-preview](other/ssrf-safe-link-preview.md) | internal (custom) | 1 | yes |
 | [sse-realtime-hub](other/sse-realtime-hub.md) | internal (Go `net/http` + `EventSource`) | 1 | yes |
 | [android-headless-toggle-entrypoints](other/android-headless-toggle-entrypoints.md) | internal (Android `Service` / `TileService` / `AppWidgetProvider`) | 1 | yes |
 | [android-per-app-language](other/android-per-app-language.md) | Android (`LocaleManager`, AGP `localeFilters`) | 1 | yes |
 | [play-console-compliance](other/play-console-compliance.md) | Google Play Console / Play Policy Insights | 2 | yes |
-| [compose-multi-theme-palettes](other/compose-multi-theme-palettes.md) | internal (Jetpack Compose + Material 3) | 1 | yes |
+| [compose-multi-theme-palettes](other/compose-multi-theme-palettes.md) | internal (Jetpack Compose + Material 3) | 2 | yes |
 | [material-symbols-subset-font](other/material-symbols-subset-font.md) | Google Fonts Material Symbols + fontTools | 1 | yes |
 | [android-contacts-import](other/android-contacts-import.md) | Android (ContactsContract) | 1 | yes |
+| [android-voice-io](other/android-voice-io.md) | Android (`RecognizerIntent` + `TextToSpeech`) | 1 | yes |
+| [android-share-target-text](other/android-share-target-text.md) | Android (`ACTION_SEND`) | 1 | yes |
+| [android-runtime-perms-helper](other/android-runtime-perms-helper.md) | Android (Activity Result API) | 1 | yes |
+| [android-wifi-hotspot-join](other/android-wifi-hotspot-join.md) | Android (`WifiNetworkSpecifier`) | 1 | yes |
+| [ble-gatt-json-transport](other/ble-gatt-json-transport.md) | Bluetooth LE (ESP-IDF NimBLE + Android GATT) | 1 | yes |
+| [usb-serial-json-transport](other/usb-serial-json-transport.md) | Espressif USB-Serial-JTAG + pyserial / Android USB host | 1 | yes |
+| [esp32-ota-dual-slot-rollback](other/esp32-ota-dual-slot-rollback.md) | Espressif ESP-IDF (OTA + app rollback) | 1 | yes |
+| [android-esp32-rom-flasher](other/android-esp32-rom-flasher.md) | Espressif ROM bootloader protocol / esptool | 1 | partial |
+| [lan-mac-gated-discovery](other/lan-mac-gated-discovery.md) | internal (custom) | 1 | yes |
+| [localhost-dashboard-hardening](other/localhost-dashboard-hardening.md) | internal (Python `http.server`) | 1 | yes |
 | [web-security-headers](other/web-security-headers.md) | internal (Next.js `headers()`) | 2 | yes |
+| [rtl-text-pixel-spans](other/rtl-text-pixel-spans.md) | Pillow + python-bidi / Android `StaticLayout` | 1 | yes |
+| [unreal-engine-mcp](other/unreal-engine-mcp.md) | Epic Games (Unreal Engine MCP) | 0 | yes |
+| [blender-mcp](other/blender-mcp.md) | Blender Lab (MCP) | 0 | yes |
 
 ## Shared patterns across repos (reuse candidates)
 
@@ -279,7 +299,9 @@ shared package. Notable ones:
 - **In-app "What's new" changelog** ([other/whats-new-changelog.md](other/whats-new-changelog.md))
   — a web adopter with typed entries, per-user last-seen id, role-gated entries, nav badge and
   one-time banner (enforced by unit tests and an agent rule); a native-Android adopter with static
-  per-release resource entries and a list screen only. Shared core: entry list + screen. Pairs with
+  per-release resource entries and a list screen only; and a Compose adopter with typed entries, a
+  device-local last-seen id, tab dot, one-time banner and a unit test tying the newest entry to
+  `versionName`. Shared core: entry list + screen. Pairs with
   [other/onboarding-spotlight-tour.md](other/onboarding-spotlight-tour.md).
 - **Firebase Hosting for store-required pages**
   ([hosting-deploy/firebase-hosting.md](hosting-deploy/firebase-hosting.md)) — both adopters are
@@ -289,6 +311,14 @@ shared package. Notable ones:
   — the same pre-submit checklist (sensitive-permission declarations, Data safety, hosted policy
   pages) across two Android apps; one also goes through the personal-account closed-test gate
   (12 testers for 14 days) before production.
+- **Secrets at rest with AES-256-GCM** ([other/secrets-at-rest-aes-gcm.md](other/secrets-at-rest-aes-gcm.md))
+  — same cipher contract (random 12-byte nonce, `nonce||ciphertext`, hints only, unreadable means
+  re-enter) on a Go server with a file/env key and row-bound AAD, and on Android with a
+  non-extractable Keystore key and backup excluded.
+- **Compose multi-theme palettes** ([other/compose-multi-theme-palettes.md](other/compose-multi-theme-palettes.md))
+  — both Android adopters model a theme as one instance of a token class with a persisted id and live
+  switching; one exposes it through a `CompositionLocal` with follow-system, the other through a
+  global snapshot-state object readable outside composition, with per-theme fonts and radius.
 - **Web security headers** ([other/web-security-headers.md](other/web-security-headers.md)) — the
   same static Next.js header set and scanner triage across adopters; the CSP source list differs
   with each app's third parties.
@@ -305,7 +335,11 @@ than by (unnamed) adopter:
   first-run spotlight onboarding tour ([other/onboarding-spotlight-tour.md](other/onboarding-spotlight-tour.md)), a persisted
   view-mode/card-field customization system, a session-scoped super-admin read-only tenant preview
   mode, a two-tier response cache layer, a Cloud Monitoring usage/cost dashboard
-  ([other/firebase-usage-dashboard.md](other/firebase-usage-dashboard.md)), Firestore read-cost
+  ([other/firebase-usage-dashboard.md](other/firebase-usage-dashboard.md)), a scheduled health-check
+  monitor with a platform-attribution dashboard
+  ([other/integration-health-monitor.md](other/integration-health-monitor.md)), a real-user timing
+  monitor with an admin latency panel
+  ([other/client-performance-monitor.md](other/client-performance-monitor.md)), Firestore read-cost
   rules ([database/firestore-read-cost-discipline.md](database/firestore-read-cost-discipline.md))) happen to belong to the same adopter and share patterns
   with each other more than with anything else in the catalog.
 - **In-browser agent tools (WebMCP)**
@@ -363,6 +397,25 @@ than by (unnamed) adopter:
   ([push-notifications/android-workmanager-local-notifications.md](push-notifications/android-workmanager-local-notifications.md),
   complementary to [push-notifications/fcm-push.md](push-notifications/fcm-push.md)) and address-book
   import with phone-based dedup ([other/android-contacts-import.md](other/android-contacts-import.md)).
+- **Companion app for an ESP32 gadget (no cloud)**: one JSON API served over three transports —
+  HTTP on the LAN, BLE GATT ([other/ble-gatt-json-transport.md](other/ble-gatt-json-transport.md)) and
+  USB serial ([other/usb-serial-json-transport.md](other/usb-serial-json-transport.md)) — with
+  on-screen-PIN setup mode ([auth/iot-setup-mode-provisioning.md](auth/iot-setup-mode-provisioning.md)),
+  a shared owner token ([auth/device-shared-token.md](auth/device-shared-token.md)) gated by a MAC
+  identity check and /24 rediscovery ([other/lan-mac-gated-discovery.md](other/lan-mac-gated-discovery.md)),
+  hotspot fallback ([other/android-wifi-hotspot-join.md](other/android-wifi-hotspot-join.md)),
+  app-driven OTA with rollback ([other/esp32-ota-dual-slot-rollback.md](other/esp32-ota-dual-slot-rollback.md)),
+  first install from the phone ([other/android-esp32-rom-flasher.md](other/android-esp32-rom-flasher.md)),
+  client-side Hebrew rendering for a font-less LCD ([other/rtl-text-pixel-spans.md](other/rtl-text-pixel-spans.md))
+  and a hardened localhost dashboard ([other/localhost-dashboard-hardening.md](other/localhost-dashboard-hardening.md)).
+- **Bring-your-own-model AI on Android**: one tool-calling loop over Claude, OpenAI, Gemini and
+  OpenAI-compatible local servers ([ai-llm/multi-provider-tool-calling-chat.md](ai-llm/multi-provider-tool-calling-chat.md)),
+  an offline Gemma option through LiteRT-LM ([ai-llm/litert-lm-on-device.md](ai-llm/litert-lm-on-device.md)),
+  voice in/out ([other/android-voice-io.md](other/android-voice-io.md)), a text share target
+  ([other/android-share-target-text.md](other/android-share-target-text.md)) and a suspend permission
+  helper usable from non-UI code ([other/android-runtime-perms-helper.md](other/android-runtime-perms-helper.md)).
+  A desktop counterpart gets replies from the signed-in Claude Code CLI with no API key
+  ([ai-llm/claude-cli-shell-out.md](ai-llm/claude-cli-shell-out.md)).
 - **Calendar deep-links (no-auth)**: `.ics` generation plus Google/Outlook calendar deep-links,
   distinct from the OAuth-based Google Calendar sync integration elsewhere in the catalog.
 - **Draft-state admin settings editor**

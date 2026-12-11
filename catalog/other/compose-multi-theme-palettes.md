@@ -2,7 +2,7 @@
 
 - **category**: other
 - **provider**: internal (custom, on Jetpack Compose + Material 3)
-- **reusable**: yes — three small files (token class + palette builder, mode enum + persistence, theme composable) plus an optional picker screen; nothing app-specific except the token names and hex values.
+- **reusable**: yes — three small files (token class + palette builder, mode enum + persistence, theme composable) plus an optional picker screen; nothing app-specific except the token names and hex values. Two Compose adopters now share the shape (named palettes as instances of one token class, persisted id, live switch): a candidate for a shared Compose theming module.
 - **docs**: https://developer.android.com/develop/ui/compose/designsystems/custom and https://developer.android.com/develop/ui/views/layout/edge-to-edge
 
 Lets the user pick one of several named color themes (e.g. a light default, a dark "night", two tinted light themes, a high-contrast dark one) or "follow the phone", and recolors the whole Compose app instantly. Every screen reads semantic tokens from one `CompositionLocal`, so a theme is just another instance of the token class. The native-Android counterpart of the web [design-system-semantic-tokens](design-system-semantic-tokens.md) playbook.
@@ -158,4 +158,4 @@ none.
 ### Playbook confidence: high
 
 ## Adoption
-Used in **1** repo in this marketplace: a native Android app with five named palettes (three light, two dark, one with a yellow accent for outdoor readability) plus "follow system", a picker screen with per-palette previews, and a migration from an earlier light/dark/system setting.
+Used in **2** repos in this marketplace: a native Android app with five named palettes (three light, two dark, one with a yellow accent for outdoor readability) plus "follow system", a picker screen with per-palette previews, and a migration from an earlier light/dark/system setting. The second also has five palettes but no follow-system mode and no `CompositionLocal`: a global object whose getters read one `mutableStateOf(palette)`, so plain (non-composable) functions can read tokens too, set only from one ViewModel function and never during composition. Each palette also carries its corner radius and display/body/number fonts, and one palette is derived at runtime from a user-chosen accent colour with a Kotlin port of CSS `color-mix(in oklch)`.

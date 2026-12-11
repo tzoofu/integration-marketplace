@@ -2,7 +2,7 @@
 
 - **category**: other
 - **provider**: internal (custom)
-- **reusable**: yes — one pure data file + helpers, one per-user "last seen" field, a page, a nav badge and a one-time banner; drops into any signed-in React app with a user profile record. With a web and a native-Android adopter, the shared core is the typed entry list + listing screen; per-user seen tracking is an optional layer.
+- **reusable**: yes — one pure data file + helpers, one per-user "last seen" field, a page, a nav badge and a one-time banner; drops into any signed-in React app with a user profile record. With a web and two native-Android adopters, the shared core is the typed entry list + listing screen; per-user seen tracking is an optional layer.
 - **docs**: n/a — internal pattern, no external provider.
 
 A user-facing changelog page that lists every feature, improvement and fix in plain words, newest first, with a red dot on what *this* person hasn't seen yet, a count badge on the nav item and a dismissible "N updates since your last visit" banner. Entries are code (a typed array in the repo), so they ship in the same commit as the change; role-tagged entries are hidden from people who can't use that feature. A test plus a standing agent rule keep it from going stale.
@@ -127,4 +127,4 @@ None.
 Extracted from a real, locally-available implementation (Next.js App Router + Firestore client SDK, two locales incl. RTL), including unit and security-rules tests.
 
 ## Adoption
-Used in **2** repos in this marketplace. Implemented with a single client-side store exposing the role-filtered list and unseen set, and security rules restricting the self-write to the one field. A native-Android adopter keeps a lighter variant: static per-release entries (version + date string + bullet `string-array` resources) and a screen listing them with the current version marked, with no per-user seen tracking, badge or banner.
+Used in **3** repos in this marketplace. Implemented with a single client-side store exposing the role-filtered list and unseen set, and security rules restricting the self-write to the one field. A native-Android adopter keeps a lighter variant: static per-release entries (version + date string + bullet `string-array` resources) and a screen listing them with the current version marked, with no per-user seen tracking, badge or banner. A second native-Android (Compose) adopter sits in between: entries are a typed Kotlin list (`id` = `YYYY-MM-DD-slug`, never renamed; version; NEW/IMPROVED/FIXED; optional deep link to a screen), the device stores only the newest id it has shown (an empty or unknown pointer counts just the newest date's entries as unseen), and that feeds a tab dot, a one-time home banner and a page grouped by release. A JVM unit test checks id format, ordering, deep-link targets and that the newest entry's version equals the app's `versionName`, and an agent rule requires an entry in the same commit as any user-visible change.
