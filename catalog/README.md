@@ -59,6 +59,7 @@ never says which repo has which variant.
 | Integration | Provider | Adopters | Reusable |
 |---|---|---|---|
 | [firebase-email-link-invite](email-sms/firebase-email-link-invite.md) | Firebase / Google (Identity Toolkit) | 2 | partial |
+| [resend-domain-subdomains](email-sms/resend-domain-subdomains.md) | Resend | 0 | yes |
 
 ### [analytics](analytics/)
 | Integration | Provider | Adopters | Reusable |
@@ -152,6 +153,7 @@ never says which repo has which variant.
 | [compose-multi-theme-palettes](other/compose-multi-theme-palettes.md) | internal (Jetpack Compose + Material 3) | 1 | yes |
 | [material-symbols-subset-font](other/material-symbols-subset-font.md) | Google Fonts Material Symbols + fontTools | 1 | yes |
 | [android-contacts-import](other/android-contacts-import.md) | Android (ContactsContract) | 1 | yes |
+| [web-security-headers](other/web-security-headers.md) | internal (Next.js `headers()`) | 2 | yes |
 
 ## Shared patterns across repos (reuse candidates)
 
@@ -287,6 +289,9 @@ shared package. Notable ones:
   — the same pre-submit checklist (sensitive-permission declarations, Data safety, hosted policy
   pages) across two Android apps; one also goes through the personal-account closed-test gate
   (12 testers for 14 days) before production.
+- **Web security headers** ([other/web-security-headers.md](other/web-security-headers.md)) — the
+  same static Next.js header set and scanner triage across adopters; the CSP source list differs
+  with each app's third parties.
 
 ## Single-adopter integrations (notable, not yet shared)
 
