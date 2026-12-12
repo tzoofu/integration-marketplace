@@ -73,6 +73,38 @@ export async function GET(req: Request) {
 }
 ```
 
+Per-route function limits via glob (default duration is short; raise it only for slow routes such as AI calls or batch ingest):
+```json
+{
+  "functions": {
+    "app/api/ingest/**/*.ts": { "maxDuration": 60 },
+    "app/api/ai/**/*.ts": { "maxDuration": 60 }
+  }
+}
+```
+
+Run slow side effects after the response with `after()` (fire-and-forget promises can be dropped when the function freezes):
+```ts
+import { after } from "next/server";
+
+export function runAfter(work: () => unknown): void {
+  const run = async () => {
+    try { await work(); } catch (e) { console.error("background work failed", e); }
+  };
+  try { after(run); }          // inside a request scope
+  catch { void run(); }        // scripts/tests: no request scope, run now
+}
+```
+
+Pure redirects and long-cache static assets belong in `next.config` so they never invoke a function:
+```ts
+// next.config.ts
+async redirects() { return [{ source: "/old-page", destination: "/new-page", permanent: true }]; },
+async headers() {
+  return [{ source: "/static-worker/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }];
+},
+```
+
 ### Env vars
 - `VERCEL_OIDC_TOKEN` — auto-injected by Vercel into every deployed function; used for workload identity, not something you set yourself.
 - `CRON_SECRET` — only needed if a `vercel.json` `crons` entry hits a route that self-validates the caller.
@@ -86,6 +118,14 @@ export async function GET(req: Request) {
 - **A platform migration attempt can leave no trace once abandoned** — one repo in this marketplace spiked a Cloudflare Workers migration and reverted it after hitting a hard SDK incompatibility (see `firebase-admin-sdk.md`); the only remaining evidence was in a CLAUDE.md note, not in any deploy config. Don't assume a single Vercel config file is the complete deployment history.
 - **Put the app on its own subdomain from day one** (`app.example.com`, root stays the marketing site): add the subdomain to the app's project and create a `CNAME app` pointing at the **project-specific** target Vercel shows in Settings → Domains (e.g. `<hash>.vercel-dns-0xx.com`). The generic `cname.vercel-dns.com` from older tutorials still appears in guides but isn't the recommended value. Splitting later means migrating cookies, OAuth redirect URIs and links. Plan the mail subdomains at the same time (see `email-sms/resend-domain-subdomains.md`).
 - **A `crons`-invoked endpoint's secret only protects the route if the route handler actually checks it** — declaring `CRON_SECRET` as an env var name in a catalog entry is not proof the check exists in current code; verify against the live route before relying on it.
+
+- **Fire-and-forget promises (`void p.catch()`) in route handlers may never finish**, because the function can freeze right after the response. Use `after()` from `next/server`. Outside a request scope (scripts, unit tests) `after()` throws, so wrap it (see `runAfter`) and run the work immediately in that case.
+- **Move slow I/O (geocoding, routing/ETA APIs) out of create/update responses into `after()`.** On the Hobby plan `after()` work still counts against the route's `maxDuration`, so it is not free.
+- **`functions` globs in `vercel.json` are the way to raise `maxDuration` per route** (e.g. `"app/api/ingest/**/*.ts"`); anything not matched keeps the plan default, so AI and batch routes time out silently until listed.
+- **`@vercel/analytics` and `@vercel/speed-insights` components in the root layout work under a nonce + `strict-dynamic` CSP without CSP changes**, since their beacons are same-origin. If you add a legal/privacy page, mention the analytics in it.
+- **Version static asset paths** (e.g. `/worker/<lib-version>/`) so they can safely carry an `immutable` Cache-Control from `headers()` in `next.config`; unversioned paths cannot.
+- **Pure redirect-only pages belong in `redirects()`**, not a page component, so they do not invoke a function.
+- **`"use cache"` is per instance.** For read-heavy data that every cold or scaled instance would re-read from the database, add the region-shared Runtime Cache behind it; see [response-cache-layer](../other/response-cache-layer.md) (Tier 3), including the gotcha that `revalidateTag` does not clear it.
 
 ### Playbook confidence: high
 

@@ -57,6 +57,18 @@ export function revalidateList(target: Revalidatable) {
 }
 ```
 
+Batch jobs that need the whole list: read the hot (recent) segment fresh and the cold segment from a shared cache. Most of the saving is kept, and a just-ingested doc is never missed (a fully cached list would be stale right after a write):
+
+```ts
+async function readListForBatch() {
+  const [hot, cold] = await Promise.all([
+    readSegmentFromDb("hot"),                                   // fresh: contains anything written recently
+    sharedCached("items:cold:v1", ["items:cold"], 3600, () => readSegmentFromDb("cold")),
+  ]);
+  return [...hot, ...cold];
+}
+```
+
 Recovering a doc that was just overwritten (point-in-time recovery off, version retention 1 hour): read it at a past `readTime`, then write it back field-by-field.
 
 ```ts
@@ -73,6 +85,7 @@ None specific. Dev/production gating uses `NODE_ENV`.
 - **The busted-cache trap.** Every write busts the list tag, and the next read refetches it. A loop that writes, reads the cached list, then writes again pays a full scan **per iteration**. This is the most expensive mistake, so keep reads out of write loops.
 - **A doc without the derived `archived` field is invisible**, because `== false` never matches a missing field. Every write path must stamp it, or you need the backfill above.
 - **Changing the derivation rule is a migration.** Editing the dedup-key normalizer or the archive predicate requires re-running the backfill, or old docs keep stale values.
+- **Per-event fan-out paths hide full scans.** A push-notification dispatcher that reads the whole users collection to find device tokens and saved searches pays that scan on every notification. Replace it with one shared-cached reader of just the tokens and saved searches, with its own tag, expired on every token or saved-search write and on dead-token cleanup (see [response-cache-layer](../other/response-cache-layer.md) Tier 3).
 - **Writes are cheap, reads are not.** Never trade extra reads for fewer writes. A typical bill is thousands of reads per write.
 - **Dedup lookups see everything.** Indexed queries run over the whole collection, archived docs included, so dedup keeps working even when the bulk list skips them.
 - **`revalidateTag(tag, "max")` is stale-while-revalidate.** The next request still gets old data. When a caller immediately re-reads its own write, use an immediate-expiry variant for that call only.

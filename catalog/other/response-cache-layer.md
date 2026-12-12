@@ -1,12 +1,12 @@
 # Response Cache Layer
 
 - **category**: other
-- **provider**: internal (custom) — built on Next.js's cache primitives, no external caching product
+- **provider**: internal (custom) — built on Next.js's cache primitives, tier 3 uses the hosting platform's Runtime Cache; no other external caching product
 - **reusable**: yes — the "typed cache-tag function + centralized revalidate() choke point" pattern, and the disk-backed dev cache handler, are both framework-level and not app-domain-specific.
 - **docs**: https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheHandlers
 
 ## Overview
-A two-tier caching system that keeps repeated database reads out of the hot path. Tier 1 wraps every cacheable read with Next.js `"use cache"` + `cacheTag`/`cacheLife`, with invalidation centralized behind a small set of typed `revalidate*()` functions so busting a tag can't be typo'd. Tier 2 is a custom disk-backed cache handler that persists that same cache to a local directory for dev only (the platform's own handler is used in production), so a dev-server restart or bundler recompile doesn't repay a full backend scan.
+A three-tier caching system that keeps repeated database reads out of the hot path. Tier 1 wraps every cacheable read with Next.js `"use cache"` + `cacheTag`/`cacheLife`, with invalidation centralized behind a small set of typed `revalidate*()` functions so busting a tag can't be typo'd. Tier 2 is a custom disk-backed cache handler that persists that same cache to a local directory for dev only (the platform's own handler is used in production), so a dev-server restart or bundler recompile doesn't repay a full backend scan. Tier 3 (production, serverless) puts a region-shared key-value cache (Vercel Runtime Cache) behind the per-instance `"use cache"` readers, because `"use cache"` memory is per instance: every cold or newly scaled instance would otherwise re-read the whole list from the database.
 
 ## Playbook
 
@@ -22,6 +22,8 @@ A two-tier caching system that keeps repeated database reads out of the hot path
 4. Write a small number of typed `revalidate*()` functions (never call `revalidateTag()` directly at call sites) — one for "bust the list", one for "bust one entity by id", one for "bust one user's data" — and call the matching one from every mutation path (route handlers, use-cases, scripts).
 5. Implement the disk-backed dev cache handler implementing `get`/`set`/`refreshTags`/`getExpiration`/`updateTags`, gated off in production via an environment check (e.g. `process.env.VERCEL`).
 6. Add a hard max-age ceiling in the disk handler independent of each entry's own `expire`, so tags with `cacheLife("max")` (effectively ~1 year) can't be served stale forever if a `revalidateTag()` call is ever missed.
+7. (Tier 3, serverless) Install `@vercel/functions`. Write a `sharedCached(key, tags, ttlSec, load)` helper and an `expireSharedTags(tags)` helper (see Core pattern). Put `sharedCached` inside the `"use cache"` readers for the expensive, widely-read values, and call `expireSharedTags` from the same typed `revalidate*()` functions that call `revalidateTag`, so one call site busts both layers.
+8. Shorten `cacheLife` (hours instead of `"max"`) on readers now backed by the shared cache, as a backstop in case an expiry is ever missed.
 
 ### Core pattern
 ```ts
@@ -94,13 +96,13 @@ const fsp = require("fs/promises");
 const path = require("path");
 const crypto = require("crypto");
 
-const CACHE_DIR = process.env.APP_CACHE_DIR || path.join(process.cwd(), ".dev-cache");
+const CACHE_DIR = process.env.CACHE_DIR || path.join(process.cwd(), ".dev-cache");
 const ENTRY_DIR = path.join(CACHE_DIR, "entries");
 const TAGS_FILE = path.join(CACHE_DIR, "tags.json");
 // Hard ceiling independent of any entry's own `expire`, since cacheLife("max")
 // resolves to ~365 days — without this, a missed revalidateTag() call could
 // serve a stale entry for a year instead of failing safe.
-const MAX_AGE_MS = Number(process.env.APP_CACHE_MAX_AGE_HOURS ?? 12) * 60 * 60 * 1000;
+const MAX_AGE_MS = Number(process.env.CACHE_MAX_AGE_HOURS ?? 12) * 60 * 60 * 1000;
 fs.mkdirSync(ENTRY_DIR, { recursive: true });
 
 function entryPath(cacheKey) {
@@ -181,8 +183,55 @@ const nextConfig = {
 export default nextConfig;
 ```
 
+Tier 3: shared cross-instance cache behind the per-instance readers (production only; locally it just calls `load()`):
+
+```ts
+// lib/shared-cache.ts
+import { getCache } from "@vercel/functions";
+
+export async function sharedCached<T>(
+  key: string, tags: readonly string[], ttlSec: number, load: () => Promise<T>,
+): Promise<T> {
+  if (!process.env.VERCEL) return load();
+  try {
+    const cache = getCache();
+    const hit = (await cache.get(key)) as { v: T } | undefined;
+    if (hit) return hit.v;                       // envelope so a cached false/null still counts as a hit
+    const v = await load();
+    await cache.set(key, { v }, { ttl: ttlSec, tags: [...tags] });
+    return v;
+  } catch {
+    return load();                               // any cache error degrades to a plain read
+  }
+}
+
+// Resolves once the expiry is sent; never throws.
+export async function expireSharedTags(tags: readonly string[]): Promise<void> {
+  if (!process.env.VERCEL || !tags.length) return;
+  try { await getCache().expireTag([...new Set(tags)]); }
+  catch (e) { console.error("shared cache expireTag failed", e); }
+}
+
+// lib/cache.ts: a reader backed by both tiers
+export async function getCachedThings() {
+  "use cache";
+  cacheTag(CACHE_TAGS.things);
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });   // hours, not "max": backstop
+  return sharedCached("things:v1", [CACHE_TAGS.things], 3600, readThings);
+}
+
+// Every invalidation touches both layers, and awaits the shared one.
+export async function revalidateThingList(ids: readonly string[]): Promise<void> {
+  revalidateTag(CACHE_TAGS.things, "max");
+  for (const id of new Set(ids)) revalidateTag(keyedCacheTag(id), "max");
+  await expireSharedTags([CACHE_TAGS.things]);
+}
+```
+
+For large lists, split the value into chunks under the store's per-value size cap (about 2 MB serialized) and store a small manifest under the main key; read all chunks and treat any missing chunk as a miss.
+
 ### Env vars
-- `CACHE_DIR` (or equivalent) — overrides the disk cache directory, e.g. so tests can point it at a temp dir
+- `CACHE_DIR` (or an app-prefixed equivalent) — overrides the disk cache directory, e.g. so tests can point it at a temp dir
 - `CACHE_DEBUG` — enables verbose cache hit/miss/invalidate logging
 - `CACHE_MAX_AGE_HOURS` — overrides the hard age ceiling on disk-cached entries
 - `VERCEL` (or platform-equivalent) — gates which cache handler loads; not app-specific, set automatically by the deploy platform
@@ -196,10 +245,19 @@ export default nextConfig;
 - Tie-breaking on invalidation timestamps should favor evicting (use `>=` not `>`) when an invalidation and a cache write land in the same millisecond — an extra redundant read is a better trade than serving stale data.
 - The disk cache is dev-only and must be excluded on the deploy platform (e.g. gated on `process.env.VERCEL`) — the platform's own production cache handler is better and this pattern must not compete with it in production.
 
+- **Next's `revalidateTag` does not touch the shared Runtime Cache.** Every revalidation must also call `getCache().expireTag(tags)`. Put both in the same typed helper or they will drift.
+- **Tag expiry in the shared cache is asynchronous (hundreds of milliseconds).** Await `expireSharedTags` in the write path. If you fire and forget, a reload right after a save can refill an instance from the stale shared copy.
+- **Values are JSON-serialized.** No `Date`, `Map` or class instances, and store a `{ v: value }` envelope so a legitimately cached `false`/`null`/`0` is distinguishable from a miss.
+- **Per-user values need the normalized user id (e.g. lowercased email) in the key**, or one user can be served another's data. Prefer tagging per user so one user's write expires only their entries.
+- **Large lists must be chunked** under the per-value size cap, with any missing chunk treated as a whole-value miss.
+- **Shorten `cacheLife` for readers now backed by the shared cache** (hours instead of `"max"`), so a missed expiry self-heals.
+- **Membership/permission checks read from a cached entity (e.g. teams) lag until that entity's tag is expired**, so invalidate it on every membership change.
+- **Only active on the platform**: gate on `process.env.VERCEL` and fall back to the plain load for local dev, scripts and tests.
+
 ### Playbook confidence: high
 
 ## Adoption
 Used in **1** repo in this marketplace. That adopter applies the pattern across a handful of
 distinct entity collections (a mix of frequently-mutated and admin-curated, small ones), with
 per-entity and per-list tags kept separate, plus the disk-backed dev handler for cross-restart
-persistence.
+persistence, and a region-shared Runtime Cache tier behind the per-instance readers for the largest list reads.
