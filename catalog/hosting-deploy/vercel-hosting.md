@@ -126,6 +126,9 @@ async headers() {
 - **Version static asset paths** (e.g. `/worker/<lib-version>/`) so they can safely carry an `immutable` Cache-Control from `headers()` in `next.config`; unversioned paths cannot.
 - **Pure redirect-only pages belong in `redirects()`**, not a page component, so they do not invoke a function.
 - **`"use cache"` is per instance.** For read-heavy data that every cold or scaled instance would re-read from the database, add the region-shared Runtime Cache behind it; see [response-cache-layer](../other/response-cache-layer.md) (Tier 3), including the gotcha that `revalidateTag` does not clear it.
+- **Platform geo request headers** (`x-vercel-ip-country`, `x-vercel-ip-city`) are available inside functions and middleware on Vercel only. Use them for origin tracking next to a salted IP hash (validate the country as two capital letters, URL-decode and trim the city); treat them as optional because they are absent locally and on other hosts.
+- **In-memory rate limiters are per serverless instance.** For a login or other abuse-prone route, add a dashboard Firewall rate-limit rule on that path as the cross-instance backstop and keep the in-code limiter as a cheap first layer.
+- **Several crons can share one guard**: declare each path under `crons` in `vercel.json` and have every handler call the same constant-time `CRON_SECRET` helper (fail closed when the variable is unset), so a new cron cannot ship unprotected by copy-paste drift.
 
 ### Playbook confidence: high
 

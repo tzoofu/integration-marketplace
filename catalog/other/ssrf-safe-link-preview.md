@@ -2,7 +2,7 @@
 
 - **category**: other
 - **provider**: internal (custom)
-- **reusable**: yes — a self-contained Go fetcher (dial-time IP filter, size/time limits, redirect cap, regex meta parsing) with no app-specific code; any app that unfurls user-supplied URLs server-side can reuse it as is.
+- **reusable**: yes — a self-contained Go fetcher (dial-time IP filter, size/time limits, redirect cap, regex meta parsing) and a Node/TypeScript image-fetch variant (connect-time DNS lookup filter, per-hop redirect re-validation, magic-byte sniffing), both free of app-specific code; any app that fetches user-supplied URLs server-side can reuse them as is.
 - **docs**: https://ogp.me/ · https://owasp.org/www-community/attacks/Server_Side_Request_Forgery
 
 Builds the preview card (title, description, thumbnail) for a URL found in a user's outgoing message by fetching the page server-side. Because the URL is user-controlled, the fetcher refuses to connect to loopback, private, link-local, CGNAT and multicast addresses — checked on the resolved IP at dial time, for the page, its redirects and the image — and caps time, bytes and redirects.
@@ -232,6 +232,78 @@ func (s *Sender) previewFor(ctx context.Context, text string, noPreview bool) *l
 }
 ```
 
+### Variant: Node image-fetch fallback (TypeScript)
+Same defence in a Node server that downloads a user- or agent-supplied image URL as a fallback to uploaded bytes. The check runs at connect time through a custom `lookup`, redirects are handled manually so every hop is re-validated, one deadline covers the whole operation, and the body is accepted only if its first bytes say JPEG, PNG or WebP.
+
+```ts
+import http from "node:http";
+import https from "node:https";
+import dns from "node:dns";
+import { isIP } from "node:net";
+
+const MAX_BYTES = 5 * 1024 * 1024, MAX_REDIRECTS = 3, TIMEOUT_MS = 8000;
+
+// isBlockedIp(): reject 0/8, 10/8, 127/8, 100.64/10, 169.254/16, 172.16/12, 192.168/16, 224+/4 and
+// IPv6 outside 2000::/3 (map ::ffff:a.b.c.d to its IPv4 first); unparseable input is blocked.
+
+const safeLookup: NonNullable<http.RequestOptions["lookup"]> = (host, opts, cb) => {
+  dns.lookup(host, { ...(typeof opts === "object" ? opts : {}), all: true }, (err, addrs) => {
+    const list = (addrs ?? []) as dns.LookupAddress[];
+    if (err) return cb(err, "", 4);
+    if (!list.length || list.some((a) => isBlockedIp(a.address)))
+      return cb(Object.assign(new Error("blocked address"), { code: "EBLOCKED" }) as NodeJS.ErrnoException, "", 4);
+    if (typeof opts === "object" && opts.all) return (cb as any)(null, list);
+    return cb(null, list[0].address, list[0].family);
+  });
+};
+
+function hop(url: URL, deadline: number): Promise<{ status: number; location?: string; body?: Buffer }> {
+  return new Promise((resolve, reject) => {
+    const lib = url.protocol === "https:" ? https : http;
+    const req = lib.request(url, { method: "GET", lookup: safeLookup, agent: false, timeout: TIMEOUT_MS,
+        headers: { Accept: "image/jpeg,image/png,image/webp,*/*;q=0.5" } }, (res) => {
+      const status = res.statusCode ?? 0;
+      if (status >= 300 && status < 400) { res.resume(); return resolve({ status, location: res.headers.location as string | undefined }); }
+      if (status !== 200) { res.resume(); return resolve({ status }); }
+      if (Number(res.headers["content-length"] ?? 0) > MAX_BYTES) { req.destroy(); return reject(new Error("too large")); }
+      const chunks: Buffer[] = []; let total = 0;
+      res.on("data", (c: Buffer) => { total += c.length; if (total > MAX_BYTES) { req.destroy(); return reject(new Error("too large")); } chunks.push(c); });
+      res.on("end", () => resolve({ status, body: Buffer.concat(chunks) }));
+      res.on("error", reject);
+    });
+    req.on("timeout", () => req.destroy(new Error("timed out")));
+    req.on("error", reject);
+    setTimeout(() => req.destroy(new Error("timed out")), Math.max(0, deadline - Date.now())); // whole-hop deadline
+    req.end();
+  });
+}
+
+export async function fetchPublicImage(raw: string) {
+  const deadline = Date.now() + TIMEOUT_MS;
+  let current = raw;
+  for (let i = 0; i <= MAX_REDIRECTS; i++) {
+    const url = checkUrlShape(current); // http(s) only, no credentials, no private-looking host, IP literals via isBlockedIp
+    const res = await hop(url, deadline);
+    if (res.status >= 300 && res.status < 400) { if (!res.location) throw new Error("bad redirect"); current = new URL(res.location, url).href; continue; }
+    if (res.status !== 200 || !res.body) throw new Error(`status ${res.status}`);
+    const type = sniff(res.body);
+    if (!type) throw new Error("not a JPEG, PNG or WebP image");
+    return { buffer: res.body, type };
+  }
+  throw new Error("too many redirects");
+}
+
+function sniff(b: Uint8Array) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
+  const a = (f: number, t: number) => String.fromCharCode(...b.slice(f, t));
+  if (b.length >= 12 && a(0, 4) === "RIFF" && a(8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+```
+
+Notes on this variant: judge every address `dns.lookup` returns (`all: true`) and fail if any one is non-public; use `agent: false` so a keep-alive socket is never reused across validated hosts; the socket `timeout` only covers idle time, so add a timer for the total deadline (slow-drip bodies); trust the sniffed type, never the `Content-Type` header or file extension.
+
 ### Env vars
 None.
 
@@ -253,4 +325,4 @@ None.
 ### Playbook confidence: high
 
 ## Adoption
-Used in **1** repo in this marketplace.
+Used in **2** repos in this marketplace. One implements the Go page-and-thumbnail fetcher for outgoing-message previews; the other a Node image-fetch fallback (custom DNS lookup, manual redirects, size/time caps, magic-byte sniffing).

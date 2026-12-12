@@ -18,6 +18,7 @@ never says which repo has which variant.
 |---|---|---|---|
 | [firebase-auth](auth/firebase-auth.md) | Firebase / Google | 9 | yes |
 | [personal-api-tokens](auth/personal-api-tokens.md) | internal (custom) | 1 | yes |
+| [agent-session-tokens](auth/agent-session-tokens.md) | internal (custom) | 1 | yes |
 | [shareable-invite-links](auth/shareable-invite-links.md) | internal (custom) | 1 | yes |
 | [iot-setup-mode-provisioning](auth/iot-setup-mode-provisioning.md) | internal (custom, ESP-IDF SoftAP) | 1 | yes |
 | [device-shared-token](auth/device-shared-token.md) | internal (custom) | 1 | yes |
@@ -27,6 +28,7 @@ never says which repo has which variant.
 |---|---|---|---|
 | [firestore](database/firestore.md) | Firebase (Google Cloud) | 8 | partial |
 | [firestore-read-cost-discipline](database/firestore-read-cost-discipline.md) | Firestore (Admin SDK + data cache) | 1 | yes |
+| [firestore-claim-lease-queue](database/firestore-claim-lease-queue.md) | Firestore (Admin SDK) | 1 | yes |
 | [sqlite-embedded](database/sqlite-embedded.md) | SQLite (`modernc.org/sqlite`, pure Go) | 1 | yes |
 
 ### [messaging](messaging/)
@@ -152,7 +154,9 @@ never says which repo has which variant.
 | [whats-new-changelog](other/whats-new-changelog.md) | internal (custom) | 3 | yes |
 | [outbound-webhooks-hmac](other/outbound-webhooks-hmac.md) | internal (custom) | 1 | yes |
 | [secrets-at-rest-aes-gcm](other/secrets-at-rest-aes-gcm.md) | internal (Go `crypto/cipher` / Android Keystore) | 2 | yes |
-| [ssrf-safe-link-preview](other/ssrf-safe-link-preview.md) | internal (custom) | 1 | yes |
+| [ssrf-safe-link-preview](other/ssrf-safe-link-preview.md) | internal (custom) | 2 | yes |
+| [computer-use-agent-portal](other/computer-use-agent-portal.md) | internal (custom) | 1 | yes |
+| [audit-log-soft-delete](other/audit-log-soft-delete.md) | internal (custom, Firestore Admin SDK) | 1 | yes |
 | [sse-realtime-hub](other/sse-realtime-hub.md) | internal (Go `net/http` + `EventSource`) | 1 | yes |
 | [android-headless-toggle-entrypoints](other/android-headless-toggle-entrypoints.md) | internal (Android `Service` / `TileService` / `AppWidgetProvider`) | 1 | yes |
 | [android-per-app-language](other/android-per-app-language.md) | Android (`LocaleManager`, AGP `localeFilters`) | 1 | yes |
@@ -215,6 +219,10 @@ shared package. Notable ones:
   across adopters; one implementation's callback-form templating is meaningfully safer (avoids a
   sequential-replace/`$`-pattern injection bug the others are exposed to) and is documented as the
   recommended variant.
+- **SSRF-safe URL fetching** ([other/ssrf-safe-link-preview.md](other/ssrf-safe-link-preview.md)) —
+  two shapes of the same defence: a Go fetcher that filters the resolved IP in the dialer for
+  link-preview unfurling, and a Node image-fetch fallback with a connect-time DNS lookup filter,
+  manual per-hop redirect re-validation, a total deadline and magic-byte type sniffing.
 - **Free/keyless map tiles** ([maps-geo/map-tiles.md](maps-geo/map-tiles.md)) — no paid API key
   required by either adopter, though they pick different tile providers for the same "minimal
   style" slot (vector vs. raster).
